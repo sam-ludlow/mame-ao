@@ -1252,7 +1252,7 @@ namespace Spludlow.MameAO
 			}
 				
 			lookup = HashLookupGetDatabase();
-			HashLookupReport(lookup, null);
+			HashLookupReport(lookup, null, null);
 		}
 
 		public static void HashLookupSave()
@@ -1264,7 +1264,7 @@ namespace Spludlow.MameAO
 			Directory.CreateDirectory(targetDirectory);
 
 			var lookup = HashLookupGetDatabase();
-			HashLookupReport(lookup, null);
+			HashLookupReport(lookup, null, null);
 
 			string filename = Path.Combine(targetDirectory, $"{Globals.Core.Version}.txt");
 			string filenameZip = Path.Combine(targetDirectory, $"{Globals.Core.Version}.zip");
@@ -1286,13 +1286,13 @@ namespace Spludlow.MameAO
 			Console.WriteLine($"FBNeo SHA1 Lookup saved: {targetDirectory}");
 		}
 
-		public static void HashLookupFetch(string directory)
+		public static void HashLookupFetch(string template, string directory)
 		{
 			if (Globals.Core.Name != "fbneo")
 				throw new ApplicationException("Learn is for fbneo only");
 
 			var lookup = HashLookupGetDatabase();
-			HashLookupReport(lookup, directory);
+			HashLookupReport(lookup, template, directory);
 		}
 
 		private static Dictionary<string, string> HashLookupGetDatabase()
@@ -1321,7 +1321,7 @@ namespace Spludlow.MameAO
 			return lookup;
 		}
 
-		public static void HashLookupReport(Dictionary<string, string> lookup, string directory)
+		public static void HashLookupReport(Dictionary<string, string> lookup, string template, string directory)
 		{
 			var connection = new SQLiteConnection(Globals.Core.ConnectionStrings[0]);
 
@@ -1365,7 +1365,7 @@ namespace Spludlow.MameAO
 
 			result.Length = 0;
 
-			if (directory != null && missing.Count > 0)
+			if (template != null && missing.Count > 0)
 			{
 				var cloneLookup = new Dictionary<string, string>();
 				using (var adapter = new SQLiteDataAdapter("SELECT datafile.name, machine.name, machine.cloneof FROM datafile INNER JOIN machine ON datafile.datafile_id = machine.datafile_id WHERE (machine.cloneof IS NOT NULL)", connection))
@@ -1384,13 +1384,13 @@ namespace Spludlow.MameAO
 
 					string key = $"{system}\t{machine}";
 
-					if (UtilLolsDownload(machine, system, directory) == false)
+					if (UtilLolsDownload(machine, system, template, directory) == false)
 					{
 						if (cloneLookup.ContainsKey(key) == true)
 						{
 							string parent = cloneLookup[key];
 
-							if (UtilLolsDownload(parent, system, directory) == true)
+							if (UtilLolsDownload(parent, system, template, directory) == true)
 							{
 								string filenameParent = Path.Combine(directory, system, parent + ".zip");
 								string filename = Path.Combine(directory, system, machine + ".zip");
@@ -1462,11 +1462,9 @@ namespace Spludlow.MameAO
 			Tools.PopText(list);
 		}
 
-		public static bool UtilLolsDownload(string game, string system, string directory)
+		public static bool UtilLolsDownload(string game, string system, string urlTemplate, string directory)
 		{
 			TimeSpan cachePeriod = TimeSpan.FromHours(2);
-
-			string urlTemplate = @"https://lolroms.com/Arcade/FBNeo%201.0.0.03/@system/@game.7z";
 
 			string filename = Path.Combine(directory, system, game + ".zip");
 

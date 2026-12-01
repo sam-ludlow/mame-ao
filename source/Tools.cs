@@ -696,6 +696,35 @@ namespace Spludlow.MameAO
 			}
 		}
 
+		public static string QueryPost(string url, string contentType, string body)
+		{
+			try
+			{
+				using (HttpRequestMessage requestMessage = new HttpRequestMessage(HttpMethod.Post, url))
+				{
+					requestMessage.Content = new StringContent(body, Encoding.UTF8, contentType);
+
+					HttpResponseMessage responseMessage = Globals.HttpClient.SendAsync(requestMessage).Result;
+
+					string responseBody = responseMessage.Content.ReadAsStringAsync().Result;
+
+					if (!responseMessage.IsSuccessStatusCode)
+					{
+						Tools.ConsoleHeading(1, $"HTTP Request Error, StatusCode: {responseMessage.StatusCode}");
+						Console.WriteLine(responseBody);
+					}
+
+					responseMessage.EnsureSuccessStatusCode();
+
+					return responseBody;
+				}
+			}
+			catch (AggregateException e)
+			{
+				throw e.InnerException ?? e;
+			}
+		}
+
 
 		public static long Download(string url, string filename)
 		{

@@ -795,10 +795,10 @@ $$ | \_/ $$ |$$ |  $$ |$$ | \_/ $$ |$$$$$$$$\       $$ |  $$ | $$$$$$  |
 						return null;
 
 					case ".learnfetch":
-						parts = args.Arguments(2);
-						if (parts.Length != 2)
-							throw new ApplicationException($"Usage: {parts[0]} <directory>");
-						CoreFbNeo.HashLookupFetch(parts[1]);
+						parts = args.Arguments(3);
+						if (parts.Length != 3)
+							throw new ApplicationException($"Usage: {parts[0]} <template> <directory>");
+						CoreFbNeo.HashLookupFetch(parts[1], parts[2]);
 						return null;
 
 					case ".core":
