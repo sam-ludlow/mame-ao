@@ -6,12 +6,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Security.Policy;
-using System.Text;
-using System.Threading.Tasks;
+using System.Security.Cryptography;
 using System.Threading;
-
+using System.Threading.Tasks;
 
 namespace Spludlow.MameAO
 {
@@ -19,48 +16,112 @@ namespace Spludlow.MameAO
 	{
 		public static string ClientUrl = "http://localhost:8080";
 
-		public static void Test()
+		private static Dictionary<string, Dictionary<string, int>> _FileIndexes = new Dictionary<string, Dictionary<string, int>>();
+
+		public static FileDetail Download(string core, string type, string path)
 		{
-			string magnetLink = "magnet:?xt=urn:btih:343fbafa66de33ed1480c8b250aacd65d29b519d&dn=PinMAME%203.6.0-1227%20ROMs%20%28split%29&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Fexodus.desync.com%3A6969%2Fannounce";
-			string myfile = "PinMAME 3.6.0-1227 ROMs (split)/america.zip";
-			string directory = @"C:\Users\Sam\Downloads";
+			string version = Version();
+			if (version == null)
+				throw new ApplicationException("QBitTorrent API not available");
 
-			if (Info() == null)
-				throw new ApplicationException("cant connect to qbittorrent");
+			dynamic item = TorrentDetails(core, type, true);
 
-			string hash = AddTorrent(magnetLink);
+			string hash = ((string)item.hash).ToLower();
 
-			Console.WriteLine(hash);
-
-			var files = GetFiles(hash);
-
-			float percent = 0;
-
-			while (percent != 100.0F)
+			if (AllHashes().Contains(hash) == false)
 			{
-				percent = DownloadFile(hash, files[myfile]);
+				Console.WriteLine($"need:\t{hash}");
 
-				Console.WriteLine($"percent:\t{percent}");
+				item = TorrentDetails(core, type, false);
 
-				if (percent != 100)
-					Thread.Sleep(250);
+				byte[] torrent;
+				using (var targetStream = new MemoryStream())
+				{
+					using (var sourceStream = new MemoryStream(System.Convert.FromBase64String((string)item.torrent)))
+						using (var zipArchive = new ZipArchive(sourceStream))
+							using (var zipStream = zipArchive.Entries[0].Open())
+								zipStream.CopyTo(targetStream);
+
+					torrent = targetStream.ToArray();
+				}
+
+				AddTorrent(torrent);
+			}
+			else
+			{
+				Console.WriteLine($"have:\t{hash}");
 			}
 
-			string filename = Path.Combine(directory, myfile.Replace("/", "\\"));
+			dynamic torrent_info = QBitTorrent.TorrentInfo(hash);
+			string save_path = @"\\?\" + (string)torrent_info.save_path;
 
-			using (TempDirectory tempDir = new TempDirectory())
+			var fileIndexes = FileIndexes(hash);
+
+			if (fileIndexes.ContainsKey(path) == false)
+				return null;
+
+			int index = fileIndexes[path];
+
+			dynamic file = File(hash, index);
+
+			if ((int)file["priority"] == 0)
+				FilePriorityDownload(hash, index);
+
+			while (true)
 			{
-				ZipFile.ExtractToDirectory(filename, tempDir.Path);
+				double percent_complete = (double)file["progress"] * 100.0;
+
+				Console.WriteLine($"QTorrent:\t{DateTime.Now}\t{(long)file.size}\t{percent_complete}");	//	TODO show details
+
+				if (percent_complete == 100.0)
+					break;
+
+				Thread.Sleep(1000);
+
+				file = File(hash, index);
 			}
 
+			string filename = Path.Combine(save_path, ((string)file["name"]).Replace("/", "\\"));
+
+			return new FileDetail(filename, (long)file["size"]);
 		}
 
-		public static dynamic Info()
+
+		public static dynamic TorrentDetails(string core, string type, bool peek)
+		{
+			string url = $"https://data.spludlow.co.uk/api/torrents/{core}";
+			if (peek == true)
+				url += ".peek";
+
+			dynamic json = JsonConvert.DeserializeObject<dynamic>(Tools.FetchTextCached(url) ?? throw new ApplicationException("Can't fetch Torrent Details"));
+			string body = Decrypt((string)json.body, (string)json.iv);
+			return JArray.Parse(body).Single(i => i.Value<string>("type") == type);
+		}
+
+
+		private static readonly string PayloadKey = "RRt08v+YWc2+910RGOhZO7DrNVnHKae8MDJyJNOd950=";
+		private static string Decrypt(string input, string iv)
+		{
+			using (var aes = Aes.Create())
+			{
+				aes.Key = System.Convert.FromBase64String(PayloadKey);
+				aes.IV = System.Convert.FromBase64String(iv);
+				aes.Mode = CipherMode.CBC;
+				aes.Padding = PaddingMode.PKCS7;
+
+				using (var decryptor = aes.CreateDecryptor())
+					using (var stream = new MemoryStream(System.Convert.FromBase64String(input)))
+						using (var cryStream = new CryptoStream(stream, decryptor, CryptoStreamMode.Read))
+							using (var reader = new StreamReader(cryStream))
+								return reader.ReadToEnd();
+			}
+		}
+
+		public static string Version()
 		{
 			try
 			{
-				string response = Tools.Query($"{ClientUrl}/api/v2/app/buildInfo");
-				return JsonConvert.DeserializeObject<dynamic>(response);
+				return Tools.Query($"{ClientUrl}/api/v2/app/version");
 			}
 			catch (TaskCanceledException)
 			{
@@ -72,27 +133,117 @@ namespace Spludlow.MameAO
 			}
 		}
 
-		public static string AddTorrent(string magnetLink)
+		public static HashSet<string> AllHashes()
 		{
+			string response = Tools.Query($"{ClientUrl}/api/v2/torrents/info");
+			JArray torrents = JsonConvert.DeserializeObject<JArray>(response);
+			return torrents.Select(item => (string)item["hash"]).ToHashSet();
+		}
+
+		public static dynamic TorrentInfo(string hash)
+		{
+			string response = Tools.Query($"{ClientUrl}/api/v2/torrents/info?hashes={hash}");
+			JArray torrents = JsonConvert.DeserializeObject<JArray>(response);
+			if (torrents.Count == 0)
+				throw new ApplicationException($"Torrent not found: {hash}");
+			return torrents[0];
+		}
+
+		public static Dictionary<string, int> FileIndexes(string hash)
+		{
+			if (_FileIndexes.ContainsKey(hash) == false)
+			{
+				var response = Tools.Query($"{ClientUrl}/api/v2/torrents/files?hash={hash}");
+				var torrents_files = JArray.Parse(response);
+
+				_FileIndexes.Add(hash,
+					torrents_files.ToDictionary(file => {
+						string name = (string)file["name"];
+						name = name.Substring(name.IndexOf('/') + 1);
+						return name.Replace("/", "\\");
+					}, file => (int)file["index"]));
+			}
+
+			return _FileIndexes[hash];
+		}
+
+		public static dynamic File(string hash, int index)
+		{
+			JArray files = JsonConvert.DeserializeObject<JArray>(Tools.Query($"{ClientUrl}/api/v2/torrents/files?hash={hash}&indexes={index}"));
+			if (files.Count == 0)
+				throw new ApplicationException($"File not found: {hash}, {index}");
+			return files[0];
+		}
+
+		public static void FilePriorityDownload(string hash, int index)
+		{
+			Tools.QueryPost($"{ClientUrl}/api/v2/torrents/filePrio", "application/x-www-form-urlencoded", $"hash={hash}&id={index}&priority=1");
+		}
+
+		public static void AddTorrent(byte[] torrent)
+		{
+			string hash;
+			string response;
+			dynamic result;
+
 			//
-			// Add Torrent		!!! 409 if exists
+			// Add torrent
 			//
-			Console.Write("Add torrent...");
-			string response = Tools.QueryPost($"{ClientUrl}/api/v2/torrents/add", "application/x-www-form-urlencoded", $"urls={Uri.EscapeDataString(magnetLink)}");
-			Console.WriteLine("done");
-			dynamic result = JsonConvert.DeserializeObject<dynamic>(response);
+			using (var formData = new MultipartFormDataContent())
+			{
+				using (var fileContent = new ByteArrayContent(torrent))
+				{
+					fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/x-bittorrent");
+					formData.Add(fileContent, "torrents", "torrent.torrent");
+
+					var addResponse = Globals.HttpClient.PostAsync($"{ClientUrl}/api/v2/torrents/add", formData).Result;
+					addResponse.EnsureSuccessStatusCode();
+
+					response = addResponse.Content.ReadAsStringAsync().Result;
+					result = JsonConvert.DeserializeObject<dynamic>(response);
+				}
+			}
 
 			JArray added_torrent_ids = result.added_torrent_ids;
 
-			if (added_torrent_ids == null || added_torrent_ids.Count == 0)
+			if (added_torrent_ids == null || added_torrent_ids.Count != 1)
 				throw new ApplicationException($"added_torrent_ids not found:\t{response}");
 
-			string hash = added_torrent_ids[0].Value<string>();
+			hash = added_torrent_ids[0].Value<string>();
+
+			//
+			// Wait for available on API
+			//
+			Console.Write($"Waiting for API ready...");
+			while (true)
+			{
+				response = Tools.Query($"{ClientUrl}/api/v2/torrents/info?hashes={hash}");
+				var infos = JArray.Parse(response);
+
+				if (infos.Count == 1)
+					break;
+
+				Console.Write(".");
+				Thread.Sleep(250);
+			}
+			Console.WriteLine("done");
 
 			//
 			// Wait for metadata
 			//
-			WaitForAnyState(hash, "metadata", new string[] { "downloading", "checkingDL", "stalledUP" });
+			Console.Write($"Waiting for metadata...");
+			while (true)
+			{
+				response = Tools.Query($"{ClientUrl}/api/v2/torrents/properties?hash={hash}");
+				var properties = JObject.Parse(response);
+
+				if (properties["has_metadata"].Value<bool>() == true)
+					break;
+
+				Console.Write(".");
+				Thread.Sleep(250);
+			}
+			Console.WriteLine("done");
 
 			//
 			// Stop Torrent
@@ -105,17 +256,17 @@ namespace Spludlow.MameAO
 			//
 			// Wait for stop
 			//
-			WaitForAnyState(hash, "stop", new string[] { "stoppedDL" });
+			WaitForAnyState(hash, "stop", new string[] { "stalledUP", "stoppedDL" });
 
 			//
-			// Get all file ids
+			// Get all files
 			//
 			Console.Write("Get files...");
 			response = Tools.Query($"{ClientUrl}/api/v2/torrents/files?hash={hash}");
 			Console.WriteLine("done");
 
-			JArray files = JsonConvert.DeserializeObject<JArray>(response);
-			var ids = files.Select(file => (int)file["index"]);
+			var torrents_files = JArray.Parse(response);
+			var ids = torrents_files.Select(file => (int)file["index"]);
 
 			//
 			// Set all files to do not download
@@ -135,56 +286,6 @@ namespace Spludlow.MameAO
 			// Wait for start
 			//
 			WaitForAnyState(hash, "start", new string[] { "stalledUP" });
-
-			return hash;
-		}
-
-		public static Dictionary<string, int> GetFiles(string hash)
-		{
-			Console.Write("Get files...");
-			string response = Tools.Query($"{ClientUrl}/api/v2/torrents/files?hash={hash}");
-			Console.WriteLine("done");
-
-			return JArray.Parse(response).ToDictionary(file => (string)file["name"], file => (int)file["index"]);
-		}
-
-		public static float DownloadFile(string hash, int index)
-		{
-			string response;
-
-			response = Tools.Query($"{ClientUrl}/api/v2/torrents/info?hashes={hash}");
-			dynamic torrent = JsonConvert.DeserializeObject<dynamic>(response)[0];
-			string save_path = (string)torrent["save_path"];
-
-			response = Tools.Query($"{ClientUrl}/api/v2/torrents/files?hash={hash}&indexes={index}");
-			dynamic file = JsonConvert.DeserializeObject<dynamic>(response)[0];
-
-			if ((int)file["priority"] == 0)
-			{
-				Tools.QueryPost($"{ClientUrl}/api/v2/torrents/filePrio", "application/x-www-form-urlencoded", $"hash={hash}&id={index}&priority=1");
-				return 0.0F;
-			}
-
-			float progress = (float)file["progress"] * 100.0F;
-
-			if (progress >= 100.0F)
-			{
-				string name = (string)file["name"];
-				string filename = Path.Combine(save_path, name.Replace("/", "\\"));
-
-				try
-				{
-					using (var stream = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read))
-					{
-					}
-				}
-				catch (IOException)
-				{
-					progress = 99.99F;
-				}
-			}
-
-			return progress;
 		}
 
 		public static void WaitForAnyState(string hash, string message, string[] states)
@@ -198,14 +299,18 @@ namespace Spludlow.MameAO
 				if (state != null)
 					Thread.Sleep(250);
 
-				string response = Tools.Query($"{ClientUrl}/api/v2/torrents/info?hash={hash}");
-				dynamic result = JsonConvert.DeserializeObject<dynamic>(response);
+				string response = Tools.Query($"{ClientUrl}/api/v2/torrents/info?hashes={hash}");
+				JArray result = JsonConvert.DeserializeObject<JArray>(response);
 
-				state = ((JArray)result)[0]["state"].Value<string>();
+				if (result.Count == 0)
+					throw new ApplicationException($"torrent not found:\t{hash}");
+
+				state = result[0]["state"].Value<string>();
 
 				Console.Write(state + ".");
 			}
 			Console.WriteLine("done");
 		}
+
 	}
 }

@@ -561,8 +561,6 @@ namespace Spludlow.MameAO
 
 			Tools.ConsoleHeading(1, new string[] { machine_description, String.Join(", ", machineNameRomRows.Keys), core.Directory });
 
-			Place._BtStarted = false;   //	TODO tidy up
-
 			//
 			// Download ROM
 			//
@@ -590,11 +588,9 @@ namespace Spludlow.MameAO
 
 				if (download == true)
 				{
-					Place.StartBitTorrent();    //	TODO tidy up
-
-					var btFile = BitTorrent.SoftwareRom(core.Name, datafile_name, name);
-					if (btFile != null)
-						Place.DownloadImportFiles(btFile.Filename, btFile.Length, info);
+					FileDetail fileInfo = Downloader.SoftwareRom(core.Name, datafile_name, name);
+					if (fileInfo != null)
+						Place.DownloadImportFiles(fileInfo.Filename, fileInfo.Length, info);
 				}
 			}
 
@@ -617,11 +613,9 @@ namespace Spludlow.MameAO
 
 					if (required == true)
 					{
-						Place.StartBitTorrent();    //	TODO tidy up
-
-						var btFile = BitTorrent.SoftwareDisk(core.Name, datafile_name, name, disk_name);
-						if (btFile != null)
-							Place.DownloadImportDisk(btFile.Filename, btFile.Length, sha1, info);
+						FileDetail fileInfo = Downloader.SoftwareDisk(core.Name, datafile_name, name, disk_name);
+						if (fileInfo != null)
+							Place.DownloadImportDisk(fileInfo.Filename, fileInfo.Length, sha1, info);
 					}
 				}
 			}

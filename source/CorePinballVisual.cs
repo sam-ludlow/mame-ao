@@ -462,15 +462,11 @@ namespace Spludlow.MameAO
 
 			info = new string[] { "pinball table", datafile_name, machine_name };
 
-			Place._BtStarted = false;   //	TODO tidy up
-
 			if (downloadRequired == true)
 			{
-				Place.StartBitTorrent(corePinballVisual._BitTorrentCoreNames);    //	TODO tidy up
-
-				var btFile = BitTorrent.SoftwareRom(core.Name, datafile_name, machine_name);
-				if (btFile != null)
-					Place.DownloadImportFiles(btFile.Filename, btFile.Length, info);
+				FileDetail fileInfo = Downloader.SoftwareRom(core.Name, datafile_name, machine_name);
+				if (fileInfo != null)
+					Place.DownloadImportFiles(fileInfo.Filename, fileInfo.Length, info);
 			}
 
 			string tablesDirectory = @"\\?\" + Path.Combine(core.Directory, "tables", machine_name);
@@ -573,11 +569,9 @@ namespace Spludlow.MameAO
 
 				if (downloadRequired == true)
 				{
-					Place.StartBitTorrent(corePinballVisual._BitTorrentCoreNames);    //	TODO tidy up
-
-					var btFile = BitTorrent.MachineRom("pinmame", game_name);
-					if (btFile != null)
-						Place.DownloadImportFiles(btFile.Filename, btFile.Length, info);
+					FileDetail fileInfo = Downloader.MachineRom("pinmame", game_name);
+					if (fileInfo != null)
+						Place.DownloadImportFiles(fileInfo.Filename, fileInfo.Length, info);
 				}
 
 				string romsDirectory = Path.Combine(corePinMAME._CoreDirectory, "roms", game_name);

@@ -15,12 +15,12 @@ using Newtonsoft.Json.Linq;
 
 namespace Spludlow.MameAO
 {
-	public class BitTorrentFile
+	public class FileDetail
 	{
 		public string Filename;
 		public long Length;
 
-		public BitTorrentFile(string filename, long length)
+		public FileDetail(string filename, long length)
 		{
 			Filename = filename;
 			Length = length;
@@ -189,9 +189,11 @@ namespace Spludlow.MameAO
 
 		public static void WaitReady()
 		{
+			dynamic info = DomeInfo();
+			if (info?.ready_seconds != null)
+				return;
+
 			Console.Write("Waiting for DOME-BT to be ready ...");
-			
-			dynamic info = null;
 
 			for (int retry = 0; retry < 12; ++retry)
 			{
@@ -387,28 +389,36 @@ namespace Spludlow.MameAO
 			return JsonConvert.DeserializeObject<dynamic>(Tools.Query($"{ClientUrl}/api/files?hash={hash}"));
 		}
 
-		public static BitTorrentFile MachineRom(string core, string machine)
+		public static FileDetail MachineRom(string core, string machine)
 		{
 			return Download($"{ClientUrl}/api/file?core={core}&machine={HttpUtility.UrlEncode(machine)}");
 		}
 
-		public static BitTorrentFile MachineDisk(string core, string machine, string disk)
+		public static FileDetail MachineDisk(string core, string machine, string disk)
 		{
 			return Download($"{ClientUrl}/api/file?core={core}&machine={HttpUtility.UrlEncode(machine)}&disk={HttpUtility.UrlEncode(disk)}");
 		}
 
-		public static BitTorrentFile SoftwareRom(string core, string list, string software)
+		public static FileDetail SoftwareRom(string core, string list, string software)
 		{
 			return Download($"{ClientUrl}/api/file?core={core}&list={HttpUtility.UrlEncode(list)}&software={HttpUtility.UrlEncode(software)}");
 		}
 
-		public static BitTorrentFile SoftwareDisk(string core, string list, string software, string disk)
+		public static FileDetail SoftwareDisk(string core, string list, string software, string disk)
 		{
 			return Download($"{ClientUrl}/api/file?core={core}&list={HttpUtility.UrlEncode(list)}&software={HttpUtility.UrlEncode(software)}&disk={HttpUtility.UrlEncode(disk)}");
 		}
 
-		public static BitTorrentFile Download(string apiUrl)
+		public static FileDetail Download(string apiUrl)
 		{
+			Initialize();
+			WaitReady();
+
+			if (Globals.Core.Name == "pinball-visual")
+				EnableCore(new string[] { "pinball", "pinmame" });
+			else
+				EnableCore(Globals.Core.Name);
+
 			long expectedSize = -1;
 
 			float percent_complete_previous = -1.0f;
@@ -450,7 +460,7 @@ namespace Spludlow.MameAO
 				Console.WriteLine($"Torrent:\t{DateTime.Now}\t{(long)fileInfo.length}\t{percent_complete}\t{Math.Round(waitSpan.TotalSeconds, 0)}/{RestartLimit.TotalSeconds}\t{apiUrl}");
 
 				if (percent_complete == 100.0f)
-					return new BitTorrentFile((string)fileInfo.filename, (long)fileInfo.length);
+					return new FileDetail((string)fileInfo.filename, (long)fileInfo.length);
 
 				if (percent_complete == percent_complete_previous)
 				{

@@ -193,6 +193,9 @@ namespace Spludlow.MameAO
 
 		public ArchiveOrgFile GetFile(string key)
 		{
+			if (Globals.AuthCookie == null)
+				Globals.AuthCookie = ArchiveOrgAuth.GetCookie();
+
 			if (Files == null)
 				Initialize();
 

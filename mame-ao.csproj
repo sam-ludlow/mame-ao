@@ -75,6 +75,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="source\Downloader.cs" />
     <Compile Include="source\ArchiveOrgItem.cs" />
     <Compile Include="source\Artwork.cs" />
     <Compile Include="source\BitTorrent.cs" />

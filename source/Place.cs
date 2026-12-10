@@ -9,48 +9,33 @@ namespace Spludlow.MameAO
 {
 	public class Place
 	{
-		public static bool _BtStarted;
 
-		public static void StartBitTorrent()
-		{
-			StartBitTorrent(null);
-		}
-		public static void StartBitTorrent(string[] coreNames)
-		{
-			if (_BtStarted == true)
-				return;
-
-			if (BitTorrent.DomeInfo() == null)
-				BitTorrent.Start();
-
-			BitTorrent.WaitReady();
-
-			BitTorrent.EnableCore(coreNames ?? new string[] { Globals.Core.Name });
-
-			_BtStarted = true;
-		}
 		public static void PlaceAssets(ICore core, string machineName, string softwareName)
 		{
 			Tools.ConsoleHeading(1, "Asset Acquisition");
 			Console.WriteLine();
 
-			if (Globals.AuthCookie == null && Globals.BitTorrentAvailable == false)
-			{
-				Tools.ConsoleHeading(1, new string[] {
-					"IMPORTANT - You must do either of the following to dowdload assets",
-					"",
-					"1) : Archive.org - Enter the command: .creds",
-					"2) : BitTorrent  - Enter the command: .bt   ",
-					""
-				});
+			//	TODO
+			//if (Globals.AuthCookie == null && Globals.BitTorrentAvailable == false)
+			//{
+			//	Tools.ConsoleHeading(1, new string[] {
+			//		"IMPORTANT - You must do either of the following to dowdload assets",
+			//		"",
+			//		"1) : Archive.org - Enter the command: .creds",
+			//		"2) : BitTorrent  - Enter the command: .bt   ",
+			//		""
+			//	});
 
-				return;
-			}
+			//	return;
+			//}
 
-			if (Globals.BitTorrentAvailable == false && core.Name != "mame")
-				throw new ApplicationException("Archive.org downloads are only supported for MAME");
+			//if (Globals.BitTorrentAvailable == false && core.Name != "mame")
+			//	throw new ApplicationException("Archive.org downloads are only supported for MAME");
 
-			_BtStarted = false;
+
+
+
+
 
 			DataRow machine = core.GetMachine(machineName) ?? throw new ApplicationException($"Machine not found: {machineName}");
 
@@ -197,20 +182,9 @@ namespace Spludlow.MameAO
 					{
 						if (AssetsRequired(Globals.RomHashStore, assetRows, info) == true)
 						{
-							if (Globals.BitTorrentAvailable == false)
-							{
-								ArchiveOrgItem item = Globals.ArchiveOrgItems[ItemType.MachineRom][0];
-								ArchiveOrgFile file = item.GetFile(requiredMachineName);
-								if (file != null)
-									DownloadImportFiles(item.DownloadLink(file), file.size, info);
-							}
-							else
-							{
-								StartBitTorrent();
-								var btFile = BitTorrent.MachineRom(core.Name, requiredMachineName);
-								if (btFile != null)
-									DownloadImportFiles(btFile.Filename, btFile.Length, info);
-							}
+							FileDetail fileInfo = Downloader.MachineRom(core.Name, requiredMachineName);
+							if (fileInfo != null)
+								DownloadImportFiles(fileInfo.Filename, fileInfo.Length, info);
 						}
 					}
 					else
@@ -249,20 +223,9 @@ namespace Spludlow.MameAO
 						string availableMachineName = key[0];
 						string availableDiskName = key[1];
 
-						if (Globals.BitTorrentAvailable == false)
-						{
-							ArchiveOrgItem item = Globals.ArchiveOrgItems[ItemType.MachineDisk][0];
-							ArchiveOrgFile file = item.GetFile($"{availableMachineName}/{availableDiskName}");
-							if (file != null)
-								DownloadImportDisk(item.DownloadLink(file), file.size, sha1, info);
-						}
-						else
-						{
-							StartBitTorrent();
-							var btFile = BitTorrent.MachineDisk(core.Name, availableMachineName, availableDiskName);
-							if (btFile != null)
-								DownloadImportDisk(btFile.Filename, btFile.Length, sha1, info);
-						}
+						FileDetail fileInfo = Downloader.MachineDisk(core.Name, availableMachineName, availableDiskName);
+						if (fileInfo != null)
+							DownloadImportDisk(fileInfo.Filename, fileInfo.Length, sha1, info);
 					}
 				}
 			}
@@ -322,35 +285,9 @@ namespace Spludlow.MameAO
 				if (parentSoftwareName != null)
 					requiredSoftwareName = parentSoftwareName;
 
-				if (Globals.BitTorrentAvailable == false)
-				{
-					ArchiveOrgItem item = Globals.ArchiveOrgItems[ItemType.SoftwareRom][0];
-					ArchiveOrgFile file = item.GetFile(softwareListName);
-					if (file == null)
-						return 0;
-
-					string listEnc = Uri.EscapeDataString(softwareListName);
-					string softEnc = Uri.EscapeDataString(requiredSoftwareName);
-
-					string url = item.DownloadLink(file) + "/@LIST@%2f@SOFTWARE@.zip";
-					url = url.Replace("@LIST@", listEnc);
-					url = url.Replace("@SOFTWARE@", softEnc);
-
-					Dictionary<string, long> softwareSizes = item.GetZipContentsSizes(file, softwareListName.Length + 1, 4);
-
-					if (softwareSizes == null)
-						throw new ApplicationException($"Can't get software sizes for Software ROM in list: {softwareListName}");
-
-					if (softwareSizes.ContainsKey(requiredSoftwareName) == true)
-						DownloadImportFiles(url, softwareSizes[requiredSoftwareName], info);
-				}
-				else
-				{
-					StartBitTorrent();
-					var btFile = BitTorrent.SoftwareRom(core.Name, softwareListName, requiredSoftwareName);
-					if (btFile != null)
-						DownloadImportFiles(btFile.Filename, btFile.Length, info);
-				}
+				FileDetail fileInfo = Downloader.SoftwareRom(core.Name, softwareListName, requiredSoftwareName);
+				if (fileInfo != null)
+					DownloadImportFiles(fileInfo.Filename, fileInfo.Length, info);
 			}
 
 			string targetDirectory = Path.Combine(core.Directory, "roms", softwareListName, softwareName);
@@ -385,33 +322,9 @@ namespace Spludlow.MameAO
 
 					foreach (string downloadSoftwareName in downloadSoftwareNames)
 					{
-						if (Globals.BitTorrentAvailable == false)
-						{
-							bool found = false;
-
-							ArchiveOrgItem[] items = ArchiveOrgItem.GetItems(ItemType.SoftwareDisk, softwareListName);
-							foreach (ArchiveOrgItem item in items)
-							{
-								if (found == true)
-									break;
-
-								string key = $"{softwareListName}/{downloadSoftwareName}/{name}";
-
-								if (item.Tag != null && item.Tag != "*")
-									key = $"{downloadSoftwareName}/{name}";
-
-								ArchiveOrgFile file = item.GetFile(key);
-								if (file != null)
-									found = DownloadImportDisk(item.DownloadLink(file), file.size, sha1, info);
-							}
-						}
-						else
-						{
-							StartBitTorrent();
-							var btFile = BitTorrent.SoftwareDisk(core.Name, softwareListName, downloadSoftwareName, name);
-							if (btFile != null)
-								DownloadImportDisk(btFile.Filename, btFile.Length, sha1, info);
-						}
+						FileDetail fileInfo = Downloader.SoftwareDisk(core.Name, softwareListName, downloadSoftwareName, name);
+						if (fileInfo != null)
+							DownloadImportDisk(fileInfo.Filename, fileInfo.Length, sha1, info);
 					}
 				}
 			}
