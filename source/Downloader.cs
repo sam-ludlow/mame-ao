@@ -3,33 +3,27 @@ using System.Collections.Generic;
 
 namespace Spludlow.MameAO
 {
-	public enum DownloadMethod
-	{
-		None,
-		ArchiveOrg,
-		DomeBt,
-		QBitTorrent,
-	}
+
 	public class Downloader
 	{
-		public static DownloadMethod DownloadMethod = DownloadMethod.QBitTorrent;	//	TODO !!!!!!!!!!!!!!!!!!!!!
+		private static string NoneError = "No Download Method selected. Please select on settings page.";
 
 		public static FileDetail MachineRom(string core, string machine)
 		{
-			switch (DownloadMethod)
+			switch (Globals.Settings.Options["Download"])
 			{
-				case DownloadMethod.None:
-					throw new ApplicationException("No Download Method Enabled");
+				case "None":
+					throw new ApplicationException(NoneError);
 
-				case DownloadMethod.ArchiveOrg:
+				case "ArchiveOrg":
 					ArchiveOrgItem item = Globals.ArchiveOrgItems[ItemType.MachineRom][0];
 					ArchiveOrgFile file = item.GetFile(machine);
 					return file == null ? null : new FileDetail(item.DownloadLink(file), file.size);
 
-				case DownloadMethod.DomeBt:
+				case "DomeBt":
 					return BitTorrent.MachineRom(core, machine);
 
-				case DownloadMethod.QBitTorrent:
+				case "QBitTorrent":
 					string type = "mr";
 					switch (core)
 					{
@@ -40,41 +34,41 @@ namespace Spludlow.MameAO
 					return QBitTorrent.Download(core, type, $"{machine}.zip");
 
 				default:
-					throw new ApplicationException($"Download Method not supported: {DownloadMethod}");
+					throw new ApplicationException("Bad Download Method");
 			}
 		}
 
 		public static FileDetail MachineDisk(string core, string machine, string disk)
 		{
-			switch (DownloadMethod)
+			switch (Globals.Settings.Options["Download"])
 			{
-				case DownloadMethod.None:
-					throw new ApplicationException("No Download Method Enabled");
+				case "None":
+					throw new ApplicationException(NoneError);
 
-				case DownloadMethod.ArchiveOrg:
+				case "ArchiveOrg":
 					ArchiveOrgItem item = Globals.ArchiveOrgItems[ItemType.MachineDisk][0];
 					ArchiveOrgFile file = item.GetFile($"{machine}/{disk}");
 					return file == null ? null : new FileDetail(item.DownloadLink(file), file.size);
 
-				case DownloadMethod.DomeBt:
+				case "DomeBt":
 					return BitTorrent.MachineDisk(core, machine, disk);
 
-				case DownloadMethod.QBitTorrent:
+				case "QBitTorrent":
 					return QBitTorrent.Download(core, "md", $"{machine}\\{disk}.chd");
 
 				default:
-					throw new ApplicationException($"Download Method not supported: {DownloadMethod}");
+					throw new ApplicationException("Bad Download Method");
 			}
 		}
 
 		public static FileDetail SoftwareRom(string core, string list, string software)
 		{
-			switch (DownloadMethod)
+			switch (Globals.Settings.Options["Download"])
 			{
-				case DownloadMethod.None:
-					throw new ApplicationException("No Download Method Enabled");
+				case "None":
+					throw new ApplicationException(NoneError);
 
-				case DownloadMethod.ArchiveOrg:
+				case "ArchiveOrg":
 					ArchiveOrgItem item = Globals.ArchiveOrgItems[ItemType.SoftwareRom][0];
 					ArchiveOrgFile file = item.GetFile(list);
 					if (file == null)
@@ -86,10 +80,10 @@ namespace Spludlow.MameAO
 
 					return softwareSizes.ContainsKey(software) == false ? null : new FileDetail(url, softwareSizes[software]);
 
-				case DownloadMethod.DomeBt:
+				case "DomeBt":
 					return BitTorrent.SoftwareRom(core, list, software);
 
-				case DownloadMethod.QBitTorrent:
+				case "QBitTorrent":
 					string type = "sr";
 					switch (core)
 					{
@@ -106,18 +100,18 @@ namespace Spludlow.MameAO
 					return QBitTorrent.Download(core, type, $"{list}\\{software}.zip");
 
 				default:
-					throw new ApplicationException($"Download Method not supported: {DownloadMethod}");
+					throw new ApplicationException("Bad Download Method");
 			}
 		}
 
 		public static FileDetail SoftwareDisk(string core, string list, string software, string disk)
 		{
-			switch (DownloadMethod)
+			switch (Globals.Settings.Options["Download"])
 			{
-				case DownloadMethod.None:
-					throw new ApplicationException("No Download Method Enabled");
+				case "None":
+					throw new ApplicationException(NoneError);
 
-				case DownloadMethod.ArchiveOrg:
+				case "ArchiveOrg":
 					ArchiveOrgItem[] items = ArchiveOrgItem.GetItems(ItemType.SoftwareDisk, list);
 					foreach (ArchiveOrgItem item in items)
 					{
@@ -132,10 +126,10 @@ namespace Spludlow.MameAO
 					}
 					return null;
 
-				case DownloadMethod.DomeBt:
+				case "DomeBt":
 					return BitTorrent.SoftwareDisk(core, list, software, disk);
 
-				case DownloadMethod.QBitTorrent:
+				case "QBitTorrent":
 					string type = "sd";
 					switch (core)
 					{
@@ -146,7 +140,7 @@ namespace Spludlow.MameAO
 					return QBitTorrent.Download(core, type, $"{list}\\{software}\\{disk}.chd");
 
 				default:
-					throw new ApplicationException($"Download Method not supported: {DownloadMethod}");
+					throw new ApplicationException("Bad Download Method");
 			}
 		}
 

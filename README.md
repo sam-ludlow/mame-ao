@@ -9,8 +9,7 @@ Easiest way to use MAME, HBMAME & FBNeo. Automatic download and setup of all fil
 - put ZIP in empty directory and extract
 - double click "mame-ao.exe"
 - wait for the MAME-AO to start
-- perform option 1 OR 2 below
-- click image to start machine
+- choose your Download Method (details below)
 
 NOTE: First time it has to process the emulator data, this will take a moment, next time it will start quickly, version bumps in MAME or MAME-AO will trigger further data initializations.
 
@@ -25,25 +24,43 @@ The command `.upany` after initial setup may help with Microsoft Defender notice
 
 NOTE: Some software list items are infected. MAME-AO will download them if asked, this may trigger alerts if the software is DOS/Windows based. This is not dangerous to your computer, only to the system being emulated within MAME.
 
-## Enter your Archive.org credentials (Option 1)
-If you intend on using BitTorrent you can skip this step, press `ENTER` twice. You can enter your credentials later with the command `.creds`.
+## Download Method
+MAME-AO has several ways to download assests not just Archive.org. Each one has good & bad points. Archive.org only works for MAME (not the other emulators). Select download method on download page.
 
-You will need an archive.org account to use MAME-AO if not using BitTorrent. You should create one here https://archive.org/account/signup
+![MAME-AO Download Methods](https://raw.githubusercontent.com/sam-ludlow/mame-ao/main/images/mame-ao-download-method.png)
 
-![MAME-AO UI](https://raw.githubusercontent.com/sam-ludlow/mame-ao/main/images/mame-ao-archive.org-credentials.png)
+| Name | Description | Good | Bad |
+|:----|:----|:----|:----|
+| None | Nothing Selected | No legal worries | Nothing will work you can only browse |
+| ArchiveOrg | Archive.org (Internet Archive) | Easy just http downloads | MAME only, Not Complete (stuff missing), Requires entering credentials |
+| DomeBt | DOME-BT Sister project BitTorrent client | Easy automatic config & install, Complete (latest stuff) | Can be slower downloading, bit flakey with less popular torrents (like pinball) |
+| QBitTorrent | qBittorrent well extablished and maintained BitTorrent client | Fastest & most stable BitTorrent download, Complete (latest stuff) | Seperate install & config required | 
 
-## Enable BitTorrent (Option 2)
-You can enable BitTorrent in the UI or use the command `.bt`. Once enabled BitTorrent will start automatically next time.
+### Archive.org
+You will need an archive.org account to use MAME-AO if not using BitTorrent. You should create one here https://archive.org/account/signup then enter on the downloads page.
 
-BitTorrent is recomended as it has the vary latest assets.
+![MAME-AO Enter archive.org credentials](https://raw.githubusercontent.com/sam-ludlow/mame-ao/main/images/mame-ao-archive.org-credentials.png)
+
+### DOME-BT
+You can enable DOME-BT in the UI or use the command `.bt`. Once enabled DOME-BT will start automatically next time.
 
 ![MAME-AO Enable BitTorrent](https://raw.githubusercontent.com/sam-ludlow/mame-ao/main/images/mame-ao-enable-bit-torrent.png)
 
-Bit Torrent is handled by a seperate process the first time in runs you will get a Windows Firewall message, you need to allow the `dome-bt.exe` process. More info here https://github.com/sam-ludlow/dome-bt
+DOME-BT is a seperate process the first time in runs you will get a Windows Firewall message, you need to allow the `dome-bt.exe` process.
 
-To remove BitTorrent use the UI or command `.btx` then use the command `.creds` to enter Archive.org credentials if you have not already.
+### qBittorrent
+Download and install from here https://github.com/qbittorrent/qBittorrent/releases/latest go for `Windows installer (libtorrent 2.1.x)`
 
-![MAME-AO Disable BitTorrent](https://raw.githubusercontent.com/sam-ludlow/mame-ao/main/images/mame-ao-disable-bit-torrent.png)
+You must enable the API so MAME-AO can talk to it.
+- Go into Options, click the cog or menu Tools -> Options...
+- Click WebUI on the left
+- Check `Web User Interface` at the top
+- Enter a username & password, you have to, put in anything, not used by MAME-AO.
+- Check `Bypass authentication for clients on localhost`, so MAME-AO don't need credentials when on same machine.
+
+![qBittorrent Enable API](https://raw.githubusercontent.com/sam-ludlow/mame-ao/main/images/mame-ao-qbittorrent-api-config.png)
+
+NOTE: Torrents are added and then immediately all files are set to do-not-download, Only what is required by MAME-AO will be downloaded. 
 
 ## System requirements
 - Windows 64-Bit with .net framework 4.8

@@ -11,6 +11,7 @@ namespace Spludlow.MameAO
 
 		public Dictionary<string, List<string>> AvailableOptions = new Dictionary<string, List<string>>()
 		{
+			{ "Download", new List<string>(new string[] { "None", "ArchiveOrg", "DomeBt", "QBitTorrent" }) },
 			{ "Artwork", new List<string>(new string[] { "No", "Artworks", "ArtworksAlt", "ArtworksWideScreen" }) },
 			{ "Cheats", new List<string>(new string[] { "No", "Yes" }) },
 			{ "PlaceReport", new List<string>(new string[] { "No", "Yes" }) },
@@ -22,6 +23,7 @@ namespace Spludlow.MameAO
 		};
 
 		public Dictionary<string, string> OptionDescriptions = new Dictionary<string, string>() {
+			{ "Download", "Download Method. See the <a href=\"https://github.com/sam-ludlow/mame-ao#download-method\" target=\"_blank\">README</a> for more details." },
 			{ "Artwork", "Place Artwork Files. Note when set to \"No\" the machine artwork directories will be deleted. If changing artwork types run the machne with \"No\" first." },
 			{ "Cheats", "Use Pugsy's Cheats." },
 			{ "PlaceReport", "Report on placing files (rom, disk, samples, artwork)." },

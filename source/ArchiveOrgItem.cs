@@ -37,55 +37,81 @@ namespace Spludlow.MameAO
 
 		public static string GetCookie()
 		{
-			if (File.Exists(CacheFilename) == false || (DateTime.Now - File.GetLastWriteTime(CacheFilename) > TimeSpan.FromDays(90)))
+			return File.Exists(CacheFilename) == true ? File.ReadAllText(CacheFilename) : null;
+		}
+
+		public static void SetCredsConsole()
+		{
+			Console.WriteLine();
+			Tools.ConsoleHeading(2, new string[] {
+				"Please enter your archive.org credentials. You can create an account here https://archive.org/account/signup",
+				"Your username & password are not stored just the auth cookie which is kept here",
+				CacheFilename,
+			});
+
+			string username;
+			string password;
+
+			string cookie = null;
+
+			do
 			{
 				Console.WriteLine();
-				Tools.ConsoleHeading(2, new string[] {
-					"If you want to use BitTorrents you can skip this step, press ENTER twice. To enable enter the command '.bt'",
-					"Please enter your archive.org credentials. You can create an account here https://archive.org/account/signup",
-					"Your username & password are not stored just the auth cookie which is kept here",
-					CacheFilename,
-					"If you have archive.org download problems with a status of 401/403 delete this file then re-start MAME-AO."
-				});
 
-				string username;
-				string password;
+				Console.WriteLine("Enter your Archive.org username:");
+				username = Console.ReadLine();
 
-				string cookie = null;
+				Console.WriteLine("Enter your Archive.org password:");
+				password = Console.ReadLine();
 
-				do
+				try
 				{
-					Console.WriteLine();
+					if (username != "")
+						cookie = GetAuthCookie(username, password);
+				}
+				catch (HttpRequestException e)
+				{
+					if (e.Message.Contains("401"))
+						Console.WriteLine("Bad credentials try again. Hit enter twice to skip.");
+					else
+						throw e;
+				}
 
-					Console.WriteLine("Enter your Archive.org username:");
-					username = Console.ReadLine();
+			} while (cookie == null && username != "");
 
-					Console.WriteLine("Enter your Archive.org password:");
-					password = Console.ReadLine();
+			if (cookie != null)
+				File.WriteAllText(CacheFilename, cookie);
 
-					try
-					{
-						if (username != "")
-							cookie = GetAuthCookie(username, password);
-					}
-					catch (HttpRequestException e)
-					{
-						if (e.Message.Contains("401"))
-							Console.WriteLine("Bad credentials try again. Hit enter to skip (You won't be able to download).");
-						else
-							throw e;
-					}
+			if (username == "")
+				File.Delete(CacheFilename);
+		}
 
-				} while (cookie == null && username != "");
-
-				if (cookie != null)
-					File.WriteAllText(CacheFilename, cookie);
+		public static bool SetCreds(string username, string password)
+		{
+			if (username == "")
+			{
+				File.Delete(CacheFilename);
+				return true;
 			}
 
-			if (File.Exists(CacheFilename) == true)
-				return File.ReadAllText(CacheFilename);
+			string cookie = null;
+			try
+			{
+				cookie = GetAuthCookie(username, password);
+			}
+			catch (HttpRequestException e)
+			{
+				if (e.Message.Contains("401") == false)
+					throw e;
+			}
 
-			return null;
+			if (cookie != null)
+			{
+				File.WriteAllText(CacheFilename, cookie);
+				return true;
+			}
+
+			return false;
 		}
 
 		private static string GetAuthCookie(string username, string password)
@@ -193,9 +219,6 @@ namespace Spludlow.MameAO
 
 		public ArchiveOrgFile GetFile(string key)
 		{
-			if (Globals.AuthCookie == null)
-				Globals.AuthCookie = ArchiveOrgAuth.GetCookie();
-
 			if (Files == null)
 				Initialize();
 

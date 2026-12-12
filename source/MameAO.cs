@@ -245,15 +245,14 @@ $$ | \_/ $$ |$$ |  $$ |$$ | \_/ $$ |$$$$$$$$\       $$ |  $$ | $$$$$$  |
 			if (Globals.Config.ContainsKey("BitTorrentRestartMinutes") == true)
 				BitTorrent.RestartLimit = TimeSpan.FromMinutes(Double.Parse(Globals.Config["BitTorrentRestartMinutes"]));
 
-			if (BitTorrent.IsInstalled() == true)
+			if (BitTorrent.IsInstalled() == true && Globals.Settings.Options["Download"] == "DomeBt")
 				BitTorrent.Initialize();
 
 			//
 			//	Archive.Org Credentials
 			//
 
-			if (Globals.BitTorrentAvailable == false)
-				Globals.AuthCookie = ArchiveOrgAuth.GetCookie();
+			Globals.AuthCookie = ArchiveOrgAuth.GetCookie();
 
 			//
 			// Archive.Org Items
@@ -706,6 +705,7 @@ $$ | \_/ $$ |$$ |  $$ |$$ | \_/ $$ |$$$$$$$$\       $$ |  $$ | $$$$$$  |
 
 					case ".creds":
 						File.Delete(ArchiveOrgAuth.CacheFilename);
+						ArchiveOrgAuth.SetCredsConsole();
 						Globals.AuthCookie = ArchiveOrgAuth.GetCookie();
 						return null;
 

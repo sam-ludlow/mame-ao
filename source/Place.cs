@@ -9,33 +9,10 @@ namespace Spludlow.MameAO
 {
 	public class Place
 	{
-
 		public static void PlaceAssets(ICore core, string machineName, string softwareName)
 		{
 			Tools.ConsoleHeading(1, "Asset Acquisition");
 			Console.WriteLine();
-
-			//	TODO
-			//if (Globals.AuthCookie == null && Globals.BitTorrentAvailable == false)
-			//{
-			//	Tools.ConsoleHeading(1, new string[] {
-			//		"IMPORTANT - You must do either of the following to dowdload assets",
-			//		"",
-			//		"1) : Archive.org - Enter the command: .creds",
-			//		"2) : BitTorrent  - Enter the command: .bt   ",
-			//		""
-			//	});
-
-			//	return;
-			//}
-
-			//if (Globals.BitTorrentAvailable == false && core.Name != "mame")
-			//	throw new ApplicationException("Archive.org downloads are only supported for MAME");
-
-
-
-
-
 
 			DataRow machine = core.GetMachine(machineName) ?? throw new ApplicationException($"Machine not found: {machineName}");
 

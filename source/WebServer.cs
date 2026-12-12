@@ -1,4 +1,6 @@
-﻿using System;
+﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -8,9 +10,6 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
-
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace Spludlow.MameAO
 {
@@ -605,6 +604,9 @@ namespace Spludlow.MameAO
 			json.genre_version = Globals.Genre.Data != null ? Globals.Genre.Version : "";
 			json.linking_enabled = Globals.LinkingEnabled;
 			json.bit_torrent_enabled = Globals.BitTorrentAvailable;
+			json.ao_credentials = Globals.AuthCookie != null;
+			json.download_method = Globals.Settings.Options["Download"];
+
 			if (Globals.BitTorrentAvailable == true)
 				json.bit_torrent_url = BitTorrent.ClientUrl;
 
@@ -1037,6 +1039,36 @@ namespace Spludlow.MameAO
 			json.results = results;
 
 			json.column_names = new JArray(columnNames);
+
+			writer.WriteLine(json.ToString(Formatting.Indented));
+		}
+
+		public void _api_fetch(HttpListenerContext context, StreamWriter writer)
+		{
+			string url = context.Request.QueryString["url"];
+
+			if (url == null)
+				throw new ApplicationException("url not passed");
+
+			string response = Tools.Query(url);
+
+			writer.WriteLine(response);
+		}
+
+		public void _api_archive_org_creds(HttpListenerContext context, StreamWriter writer)
+		{
+			string username = context.Request.QueryString["username"];
+			string password = context.Request.QueryString["password"];
+
+			if (username == null || password == null)
+				throw new ApplicationException("username & password not passed");
+
+			bool success = ArchiveOrgAuth.SetCreds(username, password);
+
+			dynamic json = new JObject();
+			json.success = success;
+
+			Globals.AuthCookie = ArchiveOrgAuth.GetCookie();
 
 			writer.WriteLine(json.ToString(Formatting.Indented));
 		}

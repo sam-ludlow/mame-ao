@@ -72,9 +72,9 @@
 						href: '/settings',
 					},
 					{
-						text: 'BitTorrent',
-						title: 'BitTorrent Client Information',
-						href: '/bittorrent',
+						text: 'Download',
+						title: 'Download Method Details',
+						href: '/download',
 					},
 					{
 						text: 'About',
@@ -194,11 +194,27 @@
 		const mainWork = async () => {
 
 			//
-			// Info & update check
+			// Info & warnings
 			//
 
 			_info = await fetchJson('/api/info');
 
+			if (_info.download_method === 'None') {
+				_rootMenu.push({
+					text: 'You must select a download method on settings page',
+					title: 'You must select a download method on settings page',
+					href: '/settings#',
+					style: 'background-color: #ffa500;',
+				});
+			}
+			if (_info.download_method === 'ArchiveOrg' && _info.ao_credentials === false) {
+				_rootMenu.push({
+					text: 'If using archive.org you must enter credentials on download page',
+					title: 'If using archive.org you must enter credentials on download page',
+					href: '/download#',
+					style: 'background-color: #ffa500;',
+				});
+			}
 			if (_info.version_name_current !== _info.version_name_available) {
 				_rootMenu.push({
 					text: `Update Available ${_info.version_name_current} => ${_info.version_name_available}`,
@@ -207,7 +223,6 @@
 					style: 'background-color: #ffa500;',
 				});
 			}
-
 
 			//
 			// load machines menu
@@ -341,7 +356,7 @@
 				'/export': exportFiles,
 				'/tools': tools,
 				'/settings': settings,
-				'/bittorrent': bittorrent,
+				'/download': download,
 				'/about': about,
 			}[_path];
 
@@ -386,6 +401,72 @@
 			Object.keys(data.available_options).forEach((key) => {
 				document.getElementById(`settings_${key}`).value = data.options[key];
 			});
+		}
+
+		//
+		// Download
+		//
+		const download = async () => {
+
+			const canvas = getCanvas();
+
+			const settingsData = await fetchJson('/api/settings');
+
+			let div = document.createElement('div');
+			canvas.appendChild(div);
+
+			const downloadMethod = settingsData.options["Download"];
+
+			div.innerHTML += `<h2>${downloadMethod}</h2>`;
+
+			switch (downloadMethod) { 
+				case 'None':
+					div.innerHTML += '<p>You need to select a download method in the top of the <a href="/settings">settings page</a></p><p>See the <a href=\"https://github.com/sam-ludlow/mame-ao#download-method\" target=\"_blank\">README</a> for more details.</p>';
+					break;
+
+				case 'ArchiveOrg':
+					if (_info.ao_credentials === true) { 
+						div.innerHTML += 'Using archive.org credentials look good.';
+					} else {
+						div.innerHTML += `<p>Using archive.org YOU MUST enter credentials.</p>
+						            <input id="username" type="text" placeholder="username" required>
+									<input id="password" type="password" placeholder="password" required>
+									<button id="password_button" type="submit" onclick="setCreds(); return false;">Submit</button>
+									<p id="password_message"></p>`;
+					}
+					break;
+
+				case 'DomeBt':
+					return bittorrent();
+
+				case 'QBitTorrent':
+					div.innerHTML += 'checking API ...';
+					let version = await (await fetch(_baseUrl + `/api/fetch?url=${encodeURIComponent('http://localhost:8080/api/v2/app/version')}`)).text();	// TODO get base url from API
+
+					if (version[0] === 'v') {
+						div.innerHTML += `Using qBitTorrent (${version}), looking good API is reachable.`;
+						// TODO more info from api
+					} else {
+						div.innerHTML += 'The qBitTorrent API is not reachable, You need to install and configure. See the <a href=\"https://github.com/sam-ludlow/mame-ao#dome-bt\" target=\"_blank\">README</a>.';
+					}
+					break;
+			}
+		}
+
+		const setCreds = async () => {
+			const username = document.getElementById("username").value;
+			const password = document.getElementById("password").value;
+			const password_message = document.getElementById("password_message");
+			const password_button = document.getElementById("password_button");
+
+			password_button.disabled = true;
+			const result = await fetchJson(`/api/archive_org_creds?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`);
+			password_button.disabled = false;
+
+			if (result.success === true)
+				window.location.reload();
+			else
+				password_message.textContent = 'Bad credentials, try again.';
 		}
 
 		//
