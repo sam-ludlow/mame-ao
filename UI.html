@@ -1357,9 +1357,10 @@
 			const target = (result) => {
 				switch (_info.core_name) {
                     case 'fbneo':
-						return `href="#" onclick="runCommand('${result.name}@${result.ao_type}@${_info.core_name}'); return false;"`;
+                        return `href="#" onclick="runCommand('${result.name}@${result.ao_type}@${_info.core_name}'); return false;"`;
 					case 'pinball-visual':
-						return `href="#" onclick="runCommand('${result.name}@${result.ao_type}@${_info.core_name}'); return false;"`;
+						const line = `${result.name}@${result.ao_type}@${_info.core_name}`.replace("'", "\\'");
+						return `href="#" onclick="runCommand('${line}'); return false;"`;
 					default:
 						return result.ao_softwarelist_count > 0 ?
 							`href="${_baseUrl}/machines/${profile}/${result.name}"` :
@@ -1371,8 +1372,8 @@
 				switch (_info.core_name) {
                     case 'fbneo':
 						return `https://data.spludlow.co.uk/fbneo/${result.ao_type}/${result.name}`;
-					case 'pinball-visual':
-						return '';
+                    case 'pinball-visual':
+						return 'https://data.spludlow.co.uk';
                     default:
 						return `https://data.spludlow.co.uk/${_info.core_name}/machine/${result.name}`;
 				}

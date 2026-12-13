@@ -16,23 +16,73 @@ namespace Spludlow.MameAO
 	{
 		public static string CacheFilename;
 
-		private static HttpClient HttpClient;
-		private static CookieContainer CookieContainer;
-
 		static ArchiveOrgAuth()
 		{
 			CacheFilename = Path.Combine(Globals.CacheDirectory, "archive.org-auth-cookie.txt");
 
-			CookieContainer = new CookieContainer();
+			ServicePointManager.FindServicePoint(new Uri("https://archive.org")).Expect100Continue = false;
+		}
+
+		private static string GetAuthCookie(string username, string password)
+		{
+			var cookieContainer = new CookieContainer();
 			var handler = new HttpClientHandler()
 			{
-				CookieContainer = CookieContainer
+				CookieContainer = cookieContainer
 			};
+			var httpClient = new HttpClient(handler);
+			httpClient.DefaultRequestHeaders.Add("User-Agent", $"mame-ao/{Globals.AssemblyVersion} (https://github.com/sam-ludlow/mame-ao)");
 
-			HttpClient = new HttpClient(handler);
-			HttpClient.DefaultRequestHeaders.Add("User-Agent", $"mame-ao/{Globals.AssemblyVersion} (https://github.com/sam-ludlow/mame-ao)");
+			string token;
 
-			ServicePointManager.FindServicePoint(new Uri("https://archive.org")).Expect100Continue = false;
+			using (Task<HttpResponseMessage> responseMessageTask = httpClient.GetAsync("https://archive.org/services/csrf-token"))
+			{
+				responseMessageTask.Wait();
+				HttpResponseMessage responseMessage = responseMessageTask.Result;
+
+				responseMessage.EnsureSuccessStatusCode();
+
+				Task<string> bodyTask = responseMessage.Content.ReadAsStringAsync();
+				bodyTask.Wait();
+				dynamic body = JsonConvert.DeserializeObject<dynamic>(bodyTask.Result);
+
+				if ((bool)body.success != true)
+					throw new ApplicationException("Archive.org auth get token not success.");
+
+				token = (string)body.value.token;
+			}
+
+			dynamic payload = new JObject();
+
+			payload.username = username;
+			payload.password = password;
+			payload.remember = "true";
+			payload.t = token;
+
+			using (var requestMessage = new HttpRequestMessage(HttpMethod.Post, "https://archive.org/services/account/login/"))
+			{
+				requestMessage.Headers.Add("x-csrf-token", token);
+
+				requestMessage.Content = new StringContent(payload.ToString(), Encoding.UTF8, "application/json");
+
+				using (Task<HttpResponseMessage> requestTask = httpClient.SendAsync(requestMessage))
+				{
+					requestTask.Wait();
+					HttpResponseMessage responseMessage = requestTask.Result;
+
+					Task<string> bodyTask = responseMessage.Content.ReadAsStringAsync();
+					bodyTask.Wait();
+
+					if (responseMessage.StatusCode != HttpStatusCode.OK)
+						throw new HttpRequestException("Dummy 401");
+				}
+			}
+
+			List<string> cookies = new List<string>();
+			foreach (Cookie cookie in cookieContainer.GetCookies(new Uri("https://archive.org")))
+				cookies.Add($"{cookie.Name}={cookie.Value}");
+
+			return String.Join("; ", cookies.ToArray());
 		}
 
 		public static string GetCookie()
@@ -112,58 +162,6 @@ namespace Spludlow.MameAO
 			}
 
 			return false;
-		}
-
-		private static string GetAuthCookie(string username, string password)
-		{
-			string token;
-
-			using (Task<HttpResponseMessage> responseMessageTask = HttpClient.GetAsync("https://archive.org/services/csrf-token"))
-			{
-				responseMessageTask.Wait();
-
-				HttpResponseMessage responseMessage = responseMessageTask.Result;
-				responseMessage.EnsureSuccessStatusCode();
-
-				Task<string> bodyTask = responseMessage.Content.ReadAsStringAsync();
-				bodyTask.Wait();
-
-				dynamic body = JsonConvert.DeserializeObject<dynamic>(bodyTask.Result);
-
-				if ((bool)body.success != true)
-					throw new ApplicationException("Archive.org auth get token not success.");
-
-				token = (string)body.value.token;
-			}
-
-			dynamic payload = new JObject();
-
-			payload.username = username;
-			payload.password = password;
-			payload.remember = "true";
-			payload.t = token;
-
-			using (var requestMessage = new HttpRequestMessage(HttpMethod.Post, "https://archive.org/services/account/login/"))
-			{
-				requestMessage.Headers.Add("x-csrf-token", token);
-
-				requestMessage.Content = new StringContent(payload.ToString(), Encoding.UTF8, "application/json");
-
-				using (Task<HttpResponseMessage> requestTask = HttpClient.SendAsync(requestMessage))
-				{
-					requestTask.Wait();
-					HttpResponseMessage responseMessage = requestTask.Result;
-
-					if (responseMessage.StatusCode != HttpStatusCode.OK)
-						throw new HttpRequestException("Dummy 401");
-				}
-			}
-
-			List<string> cookies = new List<string>();
-			foreach (Cookie cookie in CookieContainer.GetCookies(new Uri("https://archive.org")))
-				cookies.Add($"{cookie.Name}={cookie.Value}");
-
-			return String.Join("; ", cookies.ToArray());
 		}
 	}
 
