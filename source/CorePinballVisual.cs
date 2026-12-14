@@ -121,26 +121,12 @@ namespace Spludlow.MameAO
 			}
 
 			//
-			//	BitTorrent
-			//
-			if (BitTorrent.DomeInfo() == null)
-				BitTorrent.Start();
-
-			BitTorrent.WaitReady();
-
-			BitTorrent.EnableCore(_BitTorrentCoreNames);
-
-			//
 			// DAT
 			//
-			dynamic info = BitTorrent.DomeInfo();
 
-			var torrents = ((JArray)info.torrents).Where(token => ((string)token["core"]) == "pinball" && ((string)token["type"]) == "visual").ToArray();
+			dynamic torrent = QBitTorrent.TorrentDetails("pinball", "visual", true);
 
-			if (torrents.Length != 1)
-				throw new ApplicationException($"Did not find single pinball-visual torrent: {torrents.Length}");
-
-			var datUrl = (string)torrents[0]["dat"];
+			var datUrl = (string)torrent.dat;
 			string datDirectory = Path.Combine(_CoreDirectory, "_dat_" + Uri.UnescapeDataString(Path.GetFileNameWithoutExtension(datUrl)));
 			string datZipFilename = Path.Combine(datDirectory, "_dat.zip");
 
